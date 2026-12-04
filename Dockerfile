@@ -1,4 +1,3 @@
-
 # Use an official Python runtime as the base image
 FROM python:3.13.18-slim
 
@@ -20,12 +19,19 @@ RUN apt-get update && \
 COPY requirements.txt .
 
 # Upgrade pip and install dependencies
-RUN pip install --no-cache-dir --upgrade pip setuptools && \
-    pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip "setuptools>=84.1.0" \
+    && pip install --no-cache-dir -r requirements.txt
 
 # Copy application source code
 COPY app/ ./app/
 COPY run.py .
+
+# Create a non-root user to run the application
+RUN addgroup --system appgroup && \
+    adduser --system --ingroup appgroup appuser
+
+# Run the application with restricted privileges
+USER appuser
 
 # Expose the Flask application port
 EXPOSE 5000
