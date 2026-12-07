@@ -40,13 +40,7 @@ jobs:
           pip install pytest
 
       - name: Run application tests
-        shell: bash
-        run: |
-          if find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) 2>/dev/null | grep -q .; then
-            python -m pytest -v
-          else
-            echo "No pytest test files found. Skipping tests."
-          fi
+        run: python -m pytest -v
 
       # 3. Build and package the Docker image
       - name: Build Docker image
