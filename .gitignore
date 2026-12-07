@@ -4,6 +4,7 @@ __pycache__/
 *.py[cod]
 .env
 .env.*
+.env.compose
 !.env.example
 .pytest_cache/
 .coverage
