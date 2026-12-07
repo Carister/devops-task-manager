@@ -1,0 +1,9 @@
+DevOps Task Manager - AWS S3 Storage Test
+
+Assessment: DevOps Engineer
+Task: Task 4 - Cloud Storage
+Storage Service: Amazon S3
+Region: us-east-1
+
+This file demonstrates uploading through the AWS Management Console
+and retrieving an object using the AWS CLI.
