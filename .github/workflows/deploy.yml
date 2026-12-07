@@ -1,0 +1,222 @@
+
+name: Build and Deploy Task Manager
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION }}
+  S3_BUCKET: devops-task-manager
+  EC2_INSTANCE_ID: i-0bfbba85cbe2ec0b6
+  APP_IMAGE: devops-task-manager
+
+jobs:
+  build-and-deploy:
+    name: Build, Test and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      # 1. Get the source code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Set up Python and test the application
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pytest
+
+      - name: Run application tests
+        shell: bash
+        run: |
+          if find tests -type f \( -name 'test_*.py' -o -name '*_test.py' \) 2>/dev/null | grep -q .; then
+            python -m pytest -v
+          else
+            echo "No pytest test files found. Skipping tests."
+          fi
+
+      # 3. Build and package the Docker image
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t $APP_IMAGE:${GITHUB_SHA} \
+            -t $APP_IMAGE:latest \
+            .
+
+      - name: Export Docker image
+        run: |
+          docker save \
+            $APP_IMAGE:${GITHUB_SHA} \
+            $APP_IMAGE:latest \
+            | gzip > app-image.tar.gz
+
+      # 4. Prepare the production deployment configuration
+      - name: Prepare deployment configuration
+        shell: bash
+        run: |
+          mkdir -p deployment/database/init
+
+          cp database/init/01-create-tables.sql \
+            deployment/database/init/01-create-tables.sql
+
+          cat > deployment/compose.yaml <<'EOF'
+          services:
+            db:
+              image: postgres:16-alpine
+              container_name: task-manager-db
+              restart: unless-stopped
+              env_file:
+                - .env.compose
+              environment:
+                POSTGRES_DB: ${POSTGRES_DB}
+                POSTGRES_USER: ${POSTGRES_USER}
+                POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+              volumes:
+                - postgres_data:/var/lib/postgresql/data
+                - ./database/init/01-create-tables.sql:/docker-entrypoint-initdb.d/01-create-tables.sql:ro
+              healthcheck:
+                test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+                interval: 10s
+                timeout: 5s
+                retries: 5
+              networks:
+                - task-manager-network
+
+            app:
+              image: devops-task-manager:latest
+              container_name: task-manager-app
+              restart: unless-stopped
+              env_file:
+                - .env.compose
+              environment:
+                DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+              ports:
+                - "127.0.0.1:5000:5000"
+              depends_on:
+                db:
+                  condition: service_healthy
+              networks:
+                - task-manager-network
+
+          volumes:
+            postgres_data:
+
+          networks:
+            task-manager-network:
+              driver: bridge
+          EOF
+
+          tar -czf deploy-config.tar.gz -C deployment .
+
+      # 5. Authenticate to AWS using GitHub OIDC
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      # 6. Upload deployment artifacts to S3
+      - name: Upload Docker image to S3
+        run: |
+          aws s3 cp app-image.tar.gz \
+            s3://$S3_BUCKET/artifacts/$GITHUB_SHA/app-image.tar.gz
+
+      - name: Upload deployment configuration to S3
+        run: |
+          aws s3 cp deploy-config.tar.gz \
+            s3://$S3_BUCKET/artifacts/$GITHUB_SHA/deploy-config.tar.gz
+
+      # 7. Deploy to EC2 through Systems Manager
+      - name: Deploy application to EC2
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import os
+
+          sha = os.environ["GITHUB_SHA"]
+          bucket = os.environ["S3_BUCKET"]
+
+          commands = [
+              "set -e",
+              "mkdir -p /opt/devops-task-manager",
+              "cd /opt/devops-task-manager",
+              f"aws s3 cp s3://{bucket}/artifacts/{sha}/app-image.tar.gz /tmp/app-image.tar.gz",
+              f"aws s3 cp s3://{bucket}/artifacts/{sha}/deploy-config.tar.gz /tmp/deploy-config.tar.gz",
+              "tar -xzf /tmp/deploy-config.tar.gz -C /opt/devops-task-manager",
+              "gunzip -c /tmp/app-image.tar.gz | docker load",
+              "docker compose --env-file .env.compose -f compose.yaml up -d",
+              "docker image prune -f",
+              "curl --fail --retry 12 --retry-delay 5 http://127.0.0.1/health"
+          ]
+
+          payload = {
+              "DocumentName": "AWS-RunShellScript",
+              "InstanceIds": [os.environ["EC2_INSTANCE_ID"]],
+              "Comment": "Deploy Task Manager commit " + sha,
+              "Parameters": {
+                  "commands": commands
+              }
+          }
+
+          with open("/tmp/ssm-command.json", "w") as file:
+              json.dump(payload, file)
+          PY
+
+          COMMAND_ID=$(aws ssm send-command \
+            --cli-input-json file:///tmp/ssm-command.json \
+            --query 'Command.CommandId' \
+            --output text)
+
+          echo "SSM Command ID: $COMMAND_ID"
+
+          for attempt in $(seq 1 60); do
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$EC2_INSTANCE_ID" \
+              --query 'Status' \
+              --output text 2>/dev/null || true)
+
+            echo "Deployment status: $STATUS"
+
+            case "$STATUS" in
+              Success)
+                echo "Deployment completed successfully."
+                aws ssm get-command-invocation \
+                  --command-id "$COMMAND_ID" \
+                  --instance-id "$EC2_INSTANCE_ID" \
+                  --query 'StandardOutputContent' \
+                  --output text
+                exit 0
+                ;;
+              Failed|Cancelled|TimedOut)
+                echo "Deployment failed."
+                aws ssm get-command-invocation \
+                  --command-id "$COMMAND_ID" \
+                  --instance-id "$EC2_INSTANCE_ID" \
+                  --output json
+                exit 1
+                ;;
+            esac
+
+            sleep 5
+          done
+
+          echo "Timed out waiting for deployment."
+          exit 1
