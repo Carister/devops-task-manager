@@ -1,8 +1,8 @@
 # DevOps Task Manager
 
-A simple task management REST API built with **Python, Flask, and PostgreSQL**
+A DevOps Task Management app built with **Python, Flask, and PostgreSQL**.
 
-The project demonstrates the development of a web application and its progression through containerization, cloud infrastructure deployment, infrastructure as code, CI/CD automation, and site reliability engineering.
+This project demonstrates the development and deployment of a web application through containerization, AWS cloud infrastructure, Infrastructure as Code, CI/CD automation, cloud storage integration, and monitoring.
 
 ## Project Overview
 
@@ -28,11 +28,18 @@ The application uses PostgreSQL for persistent data storage and Flask-SQLAlchemy
 | Psycopg | PostgreSQL database driver |
 | python-dotenv | Environment variable management |
 | Git and GitHub | Version control and source code hosting |
-| Docker | Application containerization (planned) |
-| AWS | Cloud infrastructure and storage (planned) |
-| Terraform | Infrastructure as Code (planned) |
-| GitHub Actions | CI/CD automation (planned) |
-| Prometheus and Grafana | Monitoring and observability (planned) |
+| Docker | Application containerization |
+| Docker Compose | Multi-container application management |
+| AWS EC2 | Cloud virtual machines |
+| AWS S3 | Cloud storage for assessment and deployment artifacts |
+| AWS IAM and OIDC | Identity and access management for secure CI/CD authentication |
+| AWS Systems Manager (SSM) | Remote deployment command execution |
+| Nginx | Web server and reverse proxy |
+| Terraform | Infrastructure as Code |
+| GitHub Actions | CI/CD automation |
+| Prometheus | Metrics collection and monitoring |
+| Node Exporter | Linux server metrics collection |
+| Grafana | Monitoring dashboards and alerting |
 
 ## Project Structure
 
@@ -44,19 +51,39 @@ devops-task-manager/
 │   ├── models.py
 │   └── routes.py
 │
+├── database/
+│   └── init/
+│       └── 01-create-tables.sql
+│
 ├── docs/
-│   ├── task-1-version-control.md
-│   ├── task-2-docker.md
-│   ├── task-3-cloud-infrastructure.md
-│   ├── task-4-cloud-storage.md
-│   ├── task-5-terraform.md
-│   ├── task-6-cicd.md
-│   ├── task-7-monitoring-sre.md
-│   └── ai-reflection.md
+│   ├── images/
+│   ├── Task1.md
+│   ├── Task2.md
+│   ├── Task3.md
+│   ├── Task4.md
+│   ├── Task5md
+│   ├── Task6.md
+│   ├── Task7.md
+│   ├── Task7-Incident-response.md
+│   └── AI Reflection
 │
 ├── tests/
+│   └── test_routes.py
+│
+├── terraform/
+│   ├── main.tf
+│   ├── variables.tf
+│   ├── outputs.tf
+│   └── .terraform.lock.hcl
+│
+├── .github/
+│   └── workflows/
+│       └── deploy.yml
+│
 ├── run.py
 ├── requirements.txt
+├── Dockerfile
+├── compose.yaml
 ├── .gitignore
 └── README.md
 ```
@@ -70,6 +97,10 @@ devops-task-manager/
 - Delete tasks.
 - Check application and database health through a health endpoint.
 - Store task records in PostgreSQL.
+- Run the application in a Docker container.
+- Deploy the application to AWS EC2.
+- Automate application testing and deployment through GitHub Actions.
+- Monitor server metrics and application-server availability.
 
 ## API Endpoints
 
@@ -96,7 +127,7 @@ Ensure you have the following installed:
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/Carister/devops-task-manager
+git clone https://github.com/Carister/devops-task-manager.git
 cd devops-task-manager
 ```
 
@@ -150,7 +181,11 @@ task_manager_user
 
 Ensure the user owns the database and has the necessary permissions.
 
-The application expects the `tasks` table to have the schema defined in `app/models.py`. For the current local setup, this table is created separately in PostgreSQL.
+Initialize the tasks table using the SQL script:
+
+```text
+database/init/01-create-tables.sql
+```
 
 ### 6. Run the application
 
@@ -162,6 +197,42 @@ The API will be available at:
 
 ```text
 http://127.0.0.1:5000
+```
+
+## Docker Deployment
+
+The application is containerized using Docker and runs with Waitress as its production WSGI server.
+
+Build the image:
+
+```bash
+docker build -t devops-task-manager:1.0 .
+```
+
+Run the container:
+
+```bash
+docker run -d -p 5000:5000 --env-file .env devops-task-manager:1.0
+```
+
+For the multi-container application, Docker Compose is used to run the Flask application and PostgreSQL database together.
+
+Validate the Compose configuration:
+
+```bash
+docker compose config
+```
+
+Start the services:
+
+```bash
+docker compose up -d --build
+```
+
+Check running containers:
+
+```bash
+docker compose ps
 ```
 
 ## Example API Usage
@@ -214,31 +285,127 @@ GET /health
 }
 ```
 
-## Assessment Tasks
+## AWS Deployment and Infrastructure
 
-The project is being developed across the following assessment areas:
+The application is deployed to an Amazon EC2 Linux instance.
 
-| Task | Description | Status |
+The cloud infrastructure includes:
+
+- Amazon EC2 for hosting the application.
+- An Elastic IP for a consistent public IP address.
+- Security groups controlling inbound and outbound traffic.
+- Nginx as a reverse proxy.
+- Docker Compose for running the application and PostgreSQL.
+- AWS Systems Manager for remote deployment commands.
+
+The application is accessible through:
+
+- Application health endpoint: `http://52.7.201.98/health`
+- Tasks endpoint: `http://52.7.201.98/tasks`
+
+The Terraform configuration provisions a separate AWS environment containing a VPC, subnet, internet gateway, route table, security group, and EC2 instance.
+
+## Cloud Storage
+
+Amazon S3 is used for cloud storage.
+
+The project includes:
+- A private S3 bucket.
+- Server-side encryption using SSE-S3.
+- Public access blocked.
+- Upload and retrieval of files using the AWS CLI.
+- Storage of CI/CD deployment artifacts under the `artifacts/` prefix.
+
+File integrity was verified by comparing SHA256 checksums of the original and downloaded files.
+
+## CI/CD Pipeline
+
+GitHub Actions automates the application testing, container build, and deployment process.
+
+The pipeline is triggered by pushes to the `main` branch and can also be started manually.
+
+The workflow performs the following steps:
+
+1. Checks out the source code.
+2. Installs Python dependencies.
+3. Runs automated tests using pytest.
+4. Builds the Docker image.
+5. Packages the image and deployment configuration.
+6. Authenticates to AWS using GitHub OIDC and temporary IAM credentials.
+7. Uploads deployment artifacts to Amazon S3.
+8. Uses AWS Systems Manager to execute deployment commands on the EC2 instance.
+9. Starts or updates the application services.
+10. Verifies deployment using the application health endpoint.
+
+The deployment process avoids storing long-lived AWS access keys in GitHub repository secrets.
+
+## Monitoring and Observability
+
+The monitoring environment uses Prometheus, Node Exporter, and Grafana.
+
+- **Node Exporter:** Collects Linux server metrics from the application EC2 instance.
+- **Prometheus:** Scrapes and stores metrics from the application server and its own monitoring service.
+- **Grafana:** Displays monitoring metrics through a dashboard and evaluates alert rules.
+
+The Grafana dashboard includes:
+
+- CPU usage.
+- Memory usage.
+- Disk usage.
+- Application server availability.
+
+Four alert rules are configured:
+
+| Alert | Condition | Severity |
 |---|---|---|
-| 1 | Version Control Integration | In progress |
-| 2 | Containerization with Docker | Pending |
-| 3 | Cloud Infrastructure | Pending |
-| 4 | Cloud Storage and Networking | Pending |
-| 5 | Infrastructure as Code | Pending |
-| 6 | CI/CD Pipeline with Cloud Integration | Pending |
-| 7 | Site Reliability Engineering | Pending |
-| Bonus | Linux Virtualization and Hypervisor | Pending |
+| ApplicationServerDown | Target unavailable for 1 minute | Critical |
+| HighCPUUsage | CPU usage above 80% for 5 minutes | Warning |
+| HighMemoryUsage | Memory usage above 85% for 5 minutes | Warning |
+| HighDiskUsage | Disk usage above 90% for 5 minutes | Critical |
 
-Detailed implementation notes, testing results, challenges, and AI usage declarations will be maintained in the `docs/` directory.
+Email notifications are configured through Grafana.
+
+The monitoring and incident response procedures are documented in the `docs/` directory.
+
+## Automated Testing
+
+The application includes automated API tests using pytest.
+
+Run the tests locally:
+
+```bash
+python -m pytest -v
+```
+
+The GitHub Actions workflow also executes the tests before building and deploying the application.
+
 
 ## Security Considerations
 
 - Database credentials are stored in environment variables.
-- The `.env` file is excluded from version control.
-- `.env.example` may be used to document required environment variables without exposing secrets.
-- Cloud access credentials and private keys should never be committed to the repository.
-- Cloud firewall rules and storage permissions should follow the principle of least privilege.
+- Environment files are excluded from version control.
+- Cloud access credentials and private keys are not committed to the repository.
+- GitHub Actions authenticates to AWS using OIDC and temporary credentials.
+- S3 public access is blocked and server-side encryption is enabled.
+- EC2 security groups restrict administrative and monitoring access.
+- The Docker application runs as a non-root user.
+- Terraform state files and sensitive variable files are excluded from version control.
+- AWS IAM permissions are configured to limit access to required resources.
 
 ## Documentation
 
-Detailed documentation for each assessment task will be available in the [`docs/`](docs/) directory.
+Detailed implementation notes, configuration steps, testing results, challenges, and supporting evidence are maintained in the docs/ directory
+
+The documentation includes:
+
+- Task 1: Version Control Integration
+- Task 2: Docker Containerization
+- Task 3: Cloud Infrastructure
+- Task 4: Cloud Storage
+- Task 5: Terraform Infrastructure as Code
+- Task 6: CI/CD Pipeline
+- Task 7: Monitoring and Site Reliability Engineering
+- Incident Response Procedures
+- AI Usage Reflection
+
+Supporting screenshots are maintained in `docs/images/`.

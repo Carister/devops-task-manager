@@ -1,4 +1,4 @@
-# Task 1: Version Control and Application Development
+# Task 1
 
 ## Time spent   
 2 hours on app development and setup, 1 hour on documentation  
