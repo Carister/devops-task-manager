@@ -19,7 +19,7 @@
    The prompt:  
    How can I securely deploy and authenticate my Flask app from GitHub to AWS without exposing secrets, and what do I need to set up in GitHub and in AWS  
      
-   This helped me to implement OIDC authentication, with an IAM role assumed by GitHub and Systems Manager  
+   This helped me to implement OIDC authentication, with an IAM role assumed by GitHub 
      
 4. Example where AI output was wrong  
    In Task 3, when I realized the user data script failed after launching the instance and did troubleshooting and found out that Nginx didn’t successfully start, the AI gave commands to install Nginx from the terminal manually and to create the landing page  

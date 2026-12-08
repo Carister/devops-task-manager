@@ -43,7 +43,8 @@ Alert: ApplicationServerDown
 Severity: Critical
 
 **Investigation:**  
-Check if the server is reachable  
+Check if the server is reachable 
+Investigate Node Exporter and connectivity between Prometheus and the server 
 Run systemctl status for the application server and PostgreSQL  
 Review application logs
 
@@ -97,7 +98,7 @@ Application health endpoint is healthy
 **4th Scenario: High Disk Usage**  
 Alert: HighDiskUsage  
 Trigger: Disk usage exceeds 90% for 5mins  
-Severity: Warning
+Severity: Critical
 
 **Investigation:**  
 Run df \-h to check utilization  

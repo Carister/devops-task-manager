@@ -10,7 +10,7 @@ Total: **4 hours**
 Prometheus and Node Exporter to collect metrics, Grafana to display dashboards and define alerts.
 
 ## Monitoring server
-I checked the EC2 instance memory and decided to use another instance for monitoring due to storage.
+I checked the EC2 instance memory and decided to use another instance for monitoring due to limited memory.
 
 Launched a new monitoring server instance and opened ports 3000 for Grafana, 9090 for Prometheus, and 9100 for Node Exporter on the security group.  
 ![Monitoring server security group with ports 3000, 9090 and 9100 open](images/task7-01.png)
