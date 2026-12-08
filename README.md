@@ -25,47 +25,47 @@ Flask-SQLAlchemy for database interaction.
   -----------------------------------------------------------------------
   Technology                          Purpose
   ----------------------------------- -----------------------------------
-  Python                              Application programming language
+  Python                              - Application programming language
 
-  Flask                               Web application framework
+  Flask                               - Web application framework
 
-  PostgreSQL                          Relational database
+  PostgreSQL                          - Relational database
 
-  Flask-SQLAlchemy                    Database ORM
+  Flask-SQLAlchemy                    - Database ORM
 
-  Psycopg                             PostgreSQL database driver
+  Psycopg                             - PostgreSQL database driver
 
-  python-dotenv                       Environment variable management
+  python-dotenv                       - Environment variable management
 
-  Git and GitHub                      Version control and source code
+  Git and GitHub                      - Version control and source code
                                       hosting
 
-  Docker                              Application containerization
+  Docker                              - Application containerization
 
-  Docker Compose                      Multi-container application
+  Docker Compose                      - Multi-container application
                                       management
 
-  AWS EC2                             Cloud virtual machines
+  AWS EC2                             - Cloud virtual machines
 
-  AWS S3                              Cloud storage for assessment and
+  AWS S3                              - Cloud storage for assessment and
                                       deployment artifacts
 
-  AWS IAM and OIDC                    Identity and access management for
+  AWS IAM and OIDC                    - Identity and access management for
                                       secure CI/CD authentication
 
-  AWS Systems Manager (SSM)           Remote deployment command execution
+  AWS Systems Manager (SSM)           - Remote deployment command execution
 
-  Nginx                               Web server and reverse proxy
+  Nginx                               - Web server and reverse proxy
 
-  Terraform                           Infrastructure as Code
+  Terraform                           - Infrastructure as Code
 
-  GitHub Actions                      CI/CD automation
+  GitHub Actions                      - CI/CD automation
 
-  Prometheus                          Metrics collection and monitoring
+  Prometheus                          - Metrics collection and monitoring
 
-  Node Exporter                       Linux server metrics collection
+  Node Exporter                       - Metrics collection
 
-  Grafana                             Monitoring dashboards and alerting
+  Grafana                             - Monitoring dashboards and alerting
   -----------------------------------------------------------------------
 
 ## Repository Structure
